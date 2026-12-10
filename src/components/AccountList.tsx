@@ -2,6 +2,9 @@ import React, { useMemo, useState, useRef, useEffect } from 'react';
 import type { Account, SortPreference } from '../types';
 import { useAccountStore } from '../hooks/useAccountStore';
 import { Avatar } from './Avatar';
+import { AccountDetail, ContextMenuPopup } from './AccountDetail';
+
+interface ContextMenu { x: number; y: number; account: Account; }
 
 function fuzzyMatch(query: string, text: string): boolean {
   if (!query) return true;
@@ -69,6 +72,8 @@ export function AccountList() {
   const [query, setQuery] = useState('');
   const searchRef = useRef<HTMLInputElement>(null);
   const [searchFocused, setSearchFocused] = useState(false);
+  const [contextMenu, setContextMenu] = useState<ContextMenu | null>(null);
+  const [detailAccount, setDetailAccount] = useState<Account | null>(null);
 
   useEffect(() => {
     scan();
@@ -224,29 +229,55 @@ export function AccountList() {
                 account={account}
                 shortcutNum={idx < 9 ? idx + 1 : undefined}
                 onLaunch={() => launch(account.id)}
+                onContextMenu={(x, y) => setContextMenu({ x, y, account })}
                 accent={accent}
               />
             ))}
           </div>
         )}
       </div>
+
+      {/* Context menu */}
+      {contextMenu && (
+        <ContextMenuPopup
+          menu={contextMenu}
+          onDetail={(acc) => setDetailAccount(acc)}
+          onDismiss={() => setContextMenu(null)}
+        />
+      )}
+
+      {/* Detail panel */}
+      {detailAccount && (
+        <AccountDetail
+          account={detailAccount}
+          onClose={() => setDetailAccount(null)}
+          onLaunch={(id, url) => launch(id, url)}
+        />
+      )}
     </div>
   );
 }
 
 function AccountCard({
-  account, shortcutNum, onLaunch, accent
+  account, shortcutNum, onLaunch, onContextMenu, accent
 }: {
   account: Account;
   shortcutNum?: number;
   onLaunch: () => void;
+  onContextMenu: (x: number, y: number) => void;
   accent: string;
 }) {
   const [hovered, setHovered] = useState(false);
 
+  const handleContextMenu = (e: React.MouseEvent) => {
+    e.preventDefault();
+    onContextMenu(e.clientX, e.clientY);
+  };
+
   return (
     <button
       onClick={onLaunch}
+      onContextMenu={handleContextMenu}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       className="text-left rounded-2xl p-4 w-full transition-colors"
