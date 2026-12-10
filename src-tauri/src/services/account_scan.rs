@@ -1,4 +1,3 @@
-use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
 
@@ -27,23 +26,22 @@ impl AccountScanService {
 
         for channel in ChromeChannel::all_cases() {
             match Self::scan_channel(&channel) {
-                Ok(accounts) => {
+                Ok(Some(accounts)) => {
                     info!("Scanned {}: {} accounts", channel.name(), accounts.len());
                     result.accounts.extend(accounts);
                     result.ready_channels.push(channel);
                 }
+                Ok(None) => {
+                    // Not installed — silently skip
+                    debug!("{} not installed, skipping", channel.name());
+                }
                 Err(e) => {
+                    // Channel exists but couldn't be read — real failure
+                    warn!("Failed to scan {}: {}", channel.name(), e);
+                    result.failed_channels.push(channel.clone());
                     let err_str = e.to_string();
-                    warn!("Failed to scan {}: {}", channel.name(), err_str);
-
-                    if err_str.contains("No such file") || err_str.contains("not found") {
-                        // Channel not installed — not an error
-                        debug!("{} not installed, skipping", channel.name());
-                    } else {
-                        result.failed_channels.push(channel.clone());
-                        if err_str.contains("Permission denied") || err_str.contains("Access is denied") {
-                            result.blocked_channels.push(channel);
-                        }
+                    if err_str.contains("Permission denied") || err_str.contains("Access is denied") {
+                        result.blocked_channels.push(channel);
                     }
                 }
             }
@@ -73,30 +71,37 @@ impl AccountScanService {
         }
     }
 
-    fn scan_channel(channel: &ChromeChannel) -> Result<Vec<Account>, Box<dyn std::error::Error>> {
-        let data_dir = channel
-            .data_directory()
-            .ok_or("Chrome data directory not found")?;
+    /// Returns Ok(None) when the channel is not installed,
+    /// Ok(Some(accounts)) on success, Err on a real read failure.
+    fn scan_channel(channel: &ChromeChannel) -> Result<Option<Vec<Account>>, Box<dyn std::error::Error>> {
+        let data_dir = match channel.data_directory() {
+            Some(d) => d,
+            None => return Ok(None),
+        };
 
-        let local_state_path = channel
-            .local_state_path()
-            .ok_or("Local State path not found")?;
+        // Channel not installed
+        if !data_dir.exists() {
+            return Ok(None);
+        }
 
+        let local_state_path = data_dir.join("Local State");
         if !local_state_path.exists() {
-            return Err(format!("No such file: {:?}", local_state_path).into());
+            return Ok(None);
         }
 
         let data = fs::read_to_string(&local_state_path)?;
-        let local_state: ChromeLocalState = serde_json::from_str(&data)?;
 
+        // Chrome's Local State is large and versioned; parse leniently
+        let local_state: serde_json::Value = serde_json::from_str(&data)?;
         let info_cache = local_state
-            .profile
-            .and_then(|p| p.info_cache)
+            .pointer("/profile/info_cache")
+            .and_then(|v| v.as_object())
+            .cloned()
             .unwrap_or_default();
 
         let mut accounts = Vec::new();
 
-        for (dir_name, profile_info) in &info_cache {
+        for (dir_name, profile_json) in &info_cache {
             if !Self::is_valid_profile_directory(dir_name) {
                 continue;
             }
@@ -106,43 +111,40 @@ impl AccountScanService {
                 continue;
             }
 
-            let display_name = profile_info
-                .gaia_given_name
-                .as_deref()
-                .or(profile_info.name.as_deref())
-                .unwrap_or("Unknown")
-                .to_string();
+            let name = profile_json.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let gaia_given_name = profile_json.get("gaia_given_name").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let user_name = profile_json.get("user_name").and_then(|v| v.as_str()).map(|s| s.to_string());
 
-            let local_name = profile_info.name.clone().unwrap_or_default();
-            let email = profile_info.user_name.clone();
+            let display_name = if !gaia_given_name.is_empty() {
+                gaia_given_name
+            } else if !name.is_empty() {
+                name.clone()
+            } else {
+                "Unknown".to_string()
+            };
 
-            // Try to load avatar image
             let avatar_data = Self::load_avatar(&profile_dir);
 
             let account = Account::new(
                 dir_name.clone(),
                 channel.clone(),
                 display_name,
-                email,
+                user_name,
                 avatar_data,
-                local_name,
+                name,
             );
 
             accounts.push(account);
         }
 
-        // Sort by profile directory (Default first, then Profile 1, 2, etc.)
+        // Sort: Default first, then Profile 1, 2, ...
         accounts.sort_by(|a, b| {
-            if a.profile_directory == "Default" {
-                return std::cmp::Ordering::Less;
-            }
-            if b.profile_directory == "Default" {
-                return std::cmp::Ordering::Greater;
-            }
+            if a.profile_directory == "Default" { return std::cmp::Ordering::Less; }
+            if b.profile_directory == "Default" { return std::cmp::Ordering::Greater; }
             a.profile_directory.cmp(&b.profile_directory)
         });
 
-        Ok(accounts)
+        Ok(Some(accounts))
     }
 
     fn is_valid_profile_directory(name: &str) -> bool {

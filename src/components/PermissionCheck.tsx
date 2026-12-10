@@ -5,12 +5,7 @@ const accent = '#0D7F72';
 
 type PermStatus = 'unknown' | 'granted' | 'denied';
 
-interface PermissionCheckProps {
-  onDone: () => void;
-}
-
-export function PermissionCheck({ onDone }: PermissionCheckProps) {
-  const [fileStatus, setFileStatus] = useState<PermStatus>('unknown');
+export function PermissionCheck({ onDone }: { onDone: () => void }) {
   const [accessStatus, setAccessStatus] = useState<PermStatus>('unknown');
   const [checking, setChecking] = useState(false);
 
@@ -19,11 +14,8 @@ export function PermissionCheck({ onDone }: PermissionCheckProps) {
     try {
       const hasAccess: boolean = await invoke('check_accessibility_permission');
       setAccessStatus(hasAccess ? 'granted' : 'denied');
-      // File access: if we can scan accounts, file access is working
-      setFileStatus('granted');
     } catch {
       setAccessStatus('denied');
-      setFileStatus('denied');
     } finally {
       setChecking(false);
     }
@@ -31,80 +23,71 @@ export function PermissionCheck({ onDone }: PermissionCheckProps) {
 
   useEffect(() => { check(); }, []);
 
-  const allGranted = fileStatus === 'granted' && accessStatus === 'granted';
-
   const openAccessibility = async () => {
     await invoke('open_accessibility_settings');
   };
 
+  const allOk = accessStatus === 'granted';
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center" style={{ background: 'rgba(0,0,0,.4)' }}>
-      <div
-        className="rounded-2xl w-[480px] shadow-2xl overflow-hidden"
-        style={{ background: '#fff' }}
-      >
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center"
+      style={{ background: 'rgba(0,0,0,.45)', backdropFilter: 'blur(4px)' }}
+    >
+      <div className="rounded-2xl w-[440px] overflow-hidden" style={{ background: '#fff', boxShadow: '0 24px 64px rgba(0,0,0,.2)' }}>
+
         {/* Header */}
-        <div className="px-8 pt-8 pb-6" style={{ borderBottom: '1px solid #f0f0f0' }}>
-          <h2 className="text-[22px] font-bold" style={{ color: '#111' }}>权限检查</h2>
-          <p className="text-[14px] mt-1.5" style={{ color: 'rgba(0,0,0,.5)' }}>
+        <div className="px-7 pt-7 pb-5">
+          <h2 className="text-[20px] font-bold" style={{ color: '#111' }}>所需权限</h2>
+          <p className="text-[13px] mt-1" style={{ color: 'rgba(0,0,0,.45)' }}>
             AccountHub 需要以下权限才能正常工作
           </p>
         </div>
 
         {/* Permission items */}
-        <div className="px-8 py-6 space-y-5">
-          {/* File access */}
-          <PermItem
-            icon="📁"
+        <div className="px-7 pb-7 space-y-3">
+          {/* File access — always OK since we read directly */}
+          <PermRow
             title="文件访问"
-            description="读取 Chrome 配置文件和账号信息"
-            status={fileStatus}
-            action={null}
+            desc="读取 Chrome 配置文件和账号信息"
+            status="granted"
+            onAction={null}
           />
 
           {/* Accessibility */}
-          <PermItem
-            icon="♿"
+          <PermRow
             title="辅助功能"
-            description="在 Chrome 运行时切换账号窗口"
+            desc="在 Chrome 运行时切换账号窗口"
             status={accessStatus}
-            action={accessStatus === 'denied' ? {
-              label: '前往系统设置',
-              onClick: openAccessibility,
-            } : null}
+            onAction={accessStatus !== 'granted' ? { label: '前往系统设置', fn: openAccessibility } : null}
+            loading={checking && accessStatus === 'unknown'}
           />
         </div>
 
         {/* Footer */}
-        <div className="px-8 pb-8 flex items-center gap-3">
+        <div
+          className="px-7 py-5 flex items-center gap-3"
+          style={{ borderTop: '1px solid #f0f0f0' }}
+        >
           <button
             onClick={check}
             disabled={checking}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl text-[14px] font-medium border transition-colors disabled:opacity-40"
-            style={{ borderColor: '#d1d5db', color: '#444' }}
+            className="flex items-center gap-1.5 text-[13px] font-medium transition-opacity disabled:opacity-40"
+            style={{ color: 'rgba(0,0,0,.45)' }}
           >
-            {checking ? (
-              <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                  d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-              </svg>
-            ) : (
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                  d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-              </svg>
-            )}
+            <svg className={`w-3.5 h-3.5 ${checking ? 'animate-spin' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
             重新检查
           </button>
-
           <div className="flex-1" />
-
           <button
             onClick={onDone}
-            className="px-5 py-2 rounded-xl text-[14px] font-semibold text-white transition-colors"
-            style={{ background: allGranted ? accent : '#888' }}
+            className="px-5 py-2 rounded-xl text-[14px] font-semibold text-white"
+            style={{ background: accent }}
           >
-            {allGranted ? '完成' : '跳过'}
+            {allOk ? '完成' : '跳过'}
           </button>
         </div>
       </div>
@@ -112,44 +95,51 @@ export function PermissionCheck({ onDone }: PermissionCheckProps) {
   );
 }
 
-function PermItem({
-  icon, title, description, status, action
+function PermRow({
+  title, desc, status, onAction, loading
 }: {
-  icon: string;
   title: string;
-  description: string;
+  desc: string;
   status: PermStatus;
-  action: { label: string; onClick: () => void } | null;
+  onAction: { label: string; fn: () => void } | null;
+  loading?: boolean;
 }) {
-  const statusConfig = {
-    unknown: { label: '检查中…', color: '#888', bg: '#f5f5f5' },
-    granted: { label: '已授权 ✓', color: '#16a34a', bg: '#f0fdf4' },
-    denied:  { label: '未授权',   color: '#dc2626', bg: '#fef2f2' },
-  };
-  const cfg = statusConfig[status];
+  const badge = status === 'granted'
+    ? { text: '已授权', color: '#16a34a' }
+    : status === 'denied'
+    ? { text: '未授权', color: '#dc2626' }
+    : { text: '检查中', color: '#888' };
 
   return (
     <div
-      className="flex items-start gap-4 p-4 rounded-xl"
-      style={{ background: cfg.bg }}
+      className="flex items-center gap-4 px-4 py-3.5 rounded-xl"
+      style={{ border: '1.5px solid', borderColor: status === 'granted' ? '#d1fae5' : status === 'denied' ? '#fee2e2' : '#f0f0f0' }}
     >
-      <div className="text-[28px] leading-none mt-0.5">{icon}</div>
+      {/* Status dot */}
+      <div
+        className="w-2.5 h-2.5 rounded-full flex-shrink-0"
+        style={{ background: loading ? '#ccc' : badge.color, opacity: loading ? 0.5 : 1 }}
+      />
+
+      {/* Text */}
       <div className="flex-1 min-w-0">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-[15px] font-semibold" style={{ color: '#111' }}>{title}</span>
-          <span className="text-[12px] font-medium" style={{ color: cfg.color }}>{cfg.label}</span>
-        </div>
-        <p className="text-[13px] mt-1" style={{ color: 'rgba(0,0,0,.5)' }}>{description}</p>
-        {action && (
+        <div className="text-[14px] font-semibold" style={{ color: '#111' }}>{title}</div>
+        <div className="text-[12px] mt-0.5" style={{ color: 'rgba(0,0,0,.45)' }}>{desc}</div>
+        {onAction && (
           <button
-            onClick={action.onClick}
-            className="mt-2 text-[13px] font-medium underline underline-offset-2"
-            style={{ color: '#0D7F72' }}
+            onClick={onAction.fn}
+            className="text-[12px] font-medium mt-1.5 underline underline-offset-2"
+            style={{ color: accent }}
           >
-            {action.label} →
+            {onAction.label} →
           </button>
         )}
       </div>
+
+      {/* Badge */}
+      <span className="text-[12px] font-medium flex-shrink-0" style={{ color: badge.color }}>
+        {loading ? '…' : badge.text}
+      </span>
     </div>
   );
 }
