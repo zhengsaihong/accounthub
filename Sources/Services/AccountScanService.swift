@@ -9,7 +9,7 @@ struct AccountScanResult: Sendable {
 
 enum AccountScanService {
     private static var cacheURL: URL {
-        URL.cachesDirectory.appendingPathComponent("local.chrome-account-launcher/Accounts.json")
+        URL.cachesDirectory.appendingPathComponent("local.accounthub/Accounts.json")
     }
 
     static func cachedAccounts() -> [Account] {

@@ -5,7 +5,7 @@ struct UsageStatistics: Codable {
     private(set) var lastLaunched: [String: Date] = [:]
 
     private static var cacheURL: URL {
-        URL.cachesDirectory.appendingPathComponent("local.chrome-account-launcher/UsageStats.json")
+        URL.cachesDirectory.appendingPathComponent("local.accounthub/UsageStats.json")
     }
 
     static func load() -> UsageStatistics {

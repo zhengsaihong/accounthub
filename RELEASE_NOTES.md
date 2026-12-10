@@ -1,4 +1,4 @@
-# Chrome 账号启动器 v1.0.0
+# AccountHub v1.0.0
 
 首个稳定版本发布！
 
@@ -10,7 +10,7 @@
 - 🔐 安全权限管理
 
 ## 使用指南
-1. 解压 `Chrome-Account-Launcher.zip`
+1. 解压 `AccountHub.zip`
 2. 移到 Applications 文件夹
 3. 首次运行完成权限检查
 
@@ -20,4 +20,3 @@
 
 ## MIT License
 开源项目，欢迎 fork 和贡献！
-

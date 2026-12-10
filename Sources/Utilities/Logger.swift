@@ -6,7 +6,7 @@ enum LogCategory: String {
 }
 
 enum AppLogger {
-    private static let subsystem = Bundle.main.bundleIdentifier ?? "chrome-account-launcher"
+    private static let subsystem = Bundle.main.bundleIdentifier ?? "com.accounthub"
 
     private static func logger(for category: LogCategory) -> Logger {
         Logger(subsystem: subsystem, category: category.rawValue)
