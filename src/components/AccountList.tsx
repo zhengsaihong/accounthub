@@ -48,6 +48,17 @@ function sortAccounts(
   return sorted;
 }
 
+// Channel display name (short)
+function channelLabel(channelId: string): string {
+  switch (channelId) {
+    case 'stable': return 'Chrome';
+    case 'beta':   return 'Chrome Beta';
+    case 'dev':    return 'Chrome Dev';
+    case 'canary': return 'Chrome Canary';
+    default:       return 'Chrome';
+  }
+}
+
 export function AccountList() {
   const {
     accounts, failedChannels, isScanning, hasScanned,
@@ -57,6 +68,7 @@ export function AccountList() {
 
   const [query, setQuery] = useState('');
   const searchRef = useRef<HTMLInputElement>(null);
+  const [searchFocused, setSearchFocused] = useState(false);
 
   useEffect(() => {
     scan();
@@ -84,24 +96,51 @@ export function AccountList() {
     if (e.key === 'Enter' && matches.length === 1) launch(matches[0].id);
   };
 
+  // Accent color matching the original teal
+  const accent = '#0D7F72';
+
   return (
-    <div
-      className="flex flex-col h-full"
-      style={{ background: '#F9F9F9' }}
-      onKeyDown={handleKeyDown}
-    >
-      {/* Top bar */}
-      <div
-        className="flex items-center gap-2 px-4 pt-4 pb-3"
-        style={{ borderBottom: '1px solid rgba(0,0,0,.07)' }}
-      >
-        {/* Search */}
-        <div className="relative flex-1">
-          <svg
-            className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5"
-            style={{ color: 'rgba(0,0,0,.3)' }}
-            fill="none" viewBox="0 0 24 24" stroke="currentColor"
+    <div className="flex flex-col h-full bg-white" onKeyDown={handleKeyDown}>
+
+      {/* Header */}
+      <div className="flex items-start justify-between px-6 pt-7 pb-0">
+        <h1
+          className="text-[32px] font-bold leading-tight tracking-tight"
+          style={{ color: '#111', letterSpacing: '-0.3px' }}
+        >
+          Google 账号
+        </h1>
+        <div className="flex items-center gap-2 mt-1.5">
+          <SortMenu value={sortPreference} onChange={setSortPreference} accent={accent} />
+          <button
+            onClick={() => scan(true)}
+            disabled={isScanning}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-medium border transition-colors disabled:opacity-40"
+            style={{ borderColor: '#d1d5db', color: '#444', background: '#fafafa' }}
+            title="Refresh"
           >
+            <svg className={`w-3.5 h-3.5 ${isScanning ? 'animate-spin' : ''}`}
+              fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            刷新
+          </button>
+        </div>
+      </div>
+
+      {/* Search bar — big, with teal focus ring like original */}
+      <div className="px-6 pt-5 pb-3">
+        <div
+          className="flex items-center gap-3 px-4 py-3 rounded-xl transition-all"
+          style={{
+            border: `1.5px solid ${searchFocused ? accent : '#d1d5db'}`,
+            boxShadow: searchFocused ? `0 0 0 3px ${accent}22` : 'none',
+            background: '#fff',
+          }}
+        >
+          <svg className="w-4 h-4 flex-shrink-0" style={{ color: searchFocused ? accent : '#9ca3af' }}
+            fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
               d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
           </svg>
@@ -109,103 +148,83 @@ export function AccountList() {
             ref={searchRef}
             value={query}
             onChange={e => setQuery(e.target.value)}
-            placeholder="Search"
-            className="w-full pl-8 pr-7 py-1.5 rounded-lg text-[13px] outline-none transition-colors"
-            style={{
-              background: 'rgba(0,0,0,.06)',
-              color: '#111',
-            }}
+            onFocus={() => setSearchFocused(true)}
+            onBlur={() => setSearchFocused(false)}
+            placeholder="搜索邮箱或名称"
+            className="flex-1 text-[15px] outline-none bg-transparent"
+            style={{ color: '#111' }}
           />
           {query && (
             <button
-              onClick={() => setQuery('')}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 rounded-full flex items-center justify-center text-[10px]"
-              style={{ background: 'rgba(0,0,0,.2)', color: '#fff' }}
-            >
-              ×
-            </button>
+              onClick={() => { setQuery(''); searchRef.current?.focus(); }}
+              className="w-5 h-5 rounded-full flex items-center justify-center text-[12px] flex-shrink-0"
+              style={{ background: 'rgba(0,0,0,.18)', color: '#fff' }}
+            >×</button>
           )}
         </div>
-
-        {/* Sort button */}
-        <SortMenu value={sortPreference} onChange={setSortPreference} />
-
-        {/* Refresh button */}
-        <button
-          onClick={() => scan(true)}
-          disabled={isScanning}
-          className="w-7 h-7 flex items-center justify-center rounded-lg transition-colors disabled:opacity-40"
-          style={{ color: 'rgba(0,0,0,.35)' }}
-          title="Refresh"
-        >
-          <svg className={`w-3.5 h-3.5 ${isScanning ? 'animate-spin' : ''}`}
-            fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-              d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-          </svg>
-        </button>
       </div>
 
-      {/* Inline notices */}
+      {/* Notices */}
       {(statusMessage || failedChannels.length > 0) && (
-        <div className="px-4 py-2" style={{ borderBottom: '1px solid rgba(0,0,0,.06)' }}>
+        <div className="px-6 pb-2">
           {statusMessage && (
-            <p className="text-[12px]" style={{ color: '#c0392b' }}>{statusMessage}</p>
+            <p className="text-[13px] text-red-600">{statusMessage}</p>
           )}
           {failedChannels.length > 0 && (
-            <p className="text-[12px] flex items-center gap-2" style={{ color: '#7a6000' }}>
-              <span>Could not read some Chrome profiles.</span>
-              <button
-                onClick={() => scan(true)}
-                className="underline underline-offset-2"
-              >Retry</button>
-            </p>
+            <div className="flex items-center gap-2 text-[13px]" style={{ color: '#7a6000' }}>
+              <span>无法读取部分 Chrome 账号。</span>
+              <button onClick={() => scan(true)} className="underline underline-offset-2">重试</button>
+            </div>
           )}
         </div>
       )}
 
       {/* Count row */}
       {hasScanned && (
-        <div
-          className="px-4 py-1.5 flex items-center justify-between"
-          style={{ borderBottom: '1px solid rgba(0,0,0,.06)' }}
-        >
-          <span
-            className="text-[11px] font-medium tracking-wide"
-            style={{ color: 'rgba(0,0,0,.35)' }}
-          >
+        <div className="px-6 pb-3 flex items-center justify-between">
+          <span className="text-[13px]" style={{ color: 'rgba(0,0,0,.45)' }}>
             {query.trim()
-              ? `${matches.length} result${matches.length !== 1 ? 's' : ''}`
-              : `${accounts.length} accounts`}
+              ? `搜索结果 · ${matches.length}`
+              : `全部账号 · ${accounts.length}`}
+          </span>
+          <span className="text-[12px]" style={{ color: 'rgba(0,0,0,.35)' }}>
+            右键点击账号查看详情
           </span>
         </div>
       )}
 
-      {/* Account list */}
-      <div className="flex-1 overflow-y-auto">
+      {/* Card grid */}
+      <div className="flex-1 overflow-y-auto px-5 pb-5">
         {isScanning && accounts.length === 0 ? (
-          <div className="flex items-center justify-center h-24 gap-2" style={{ color: 'rgba(0,0,0,.3)' }}>
+          <div className="flex items-center justify-center gap-2 h-32" style={{ color: 'rgba(0,0,0,.35)' }}>
             <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
                 d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
             </svg>
-            <span className="text-[13px]">Scanning Chrome profiles…</span>
+            <span className="text-[14px]">正在扫描 Chrome 账号…</span>
           </div>
         ) : matches.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-24 gap-1" style={{ color: 'rgba(0,0,0,.3)' }}>
-            <span className="text-[13px]">
-              {accounts.length === 0 ? 'No Chrome accounts found' : 'No results'}
+          <div className="flex flex-col items-center justify-center h-32 gap-1" style={{ color: 'rgba(0,0,0,.35)' }}>
+            <svg className="w-8 h-8 mb-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5}
+                d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+            <span className="text-[14px]">
+              {accounts.length === 0 ? '未找到账号' : '没有匹配的账号'}
             </span>
           </div>
         ) : (
-          <div>
+          <div
+            className="grid gap-3"
+            style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))' }}
+          >
             {matches.map((account, idx) => (
-              <AccountRow
+              <AccountCard
                 key={account.id}
                 account={account}
                 shortcutNum={idx < 9 ? idx + 1 : undefined}
                 onLaunch={() => launch(account.id)}
-                launchCount={launchCount(account.id)}
+                accent={accent}
               />
             ))}
           </div>
@@ -215,13 +234,13 @@ export function AccountList() {
   );
 }
 
-function AccountRow({
-  account, shortcutNum, onLaunch, launchCount
+function AccountCard({
+  account, shortcutNum, onLaunch, accent
 }: {
   account: Account;
   shortcutNum?: number;
   onLaunch: () => void;
-  launchCount: number;
+  accent: string;
 }) {
   const [hovered, setHovered] = useState(false);
 
@@ -230,92 +249,95 @@ function AccountRow({
       onClick={onLaunch}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      className="w-full text-left flex items-center gap-3 px-4 py-2 transition-colors"
+      className="text-left rounded-2xl p-4 w-full transition-colors"
       style={{
-        background: hovered ? 'rgba(0,0,0,.04)' : 'transparent',
-        borderBottom: '1px solid rgba(0,0,0,.04)',
+        background: hovered ? '#f5f5f5' : '#fff',
+        border: '1.5px solid',
+        borderColor: hovered ? '#c8c8c8' : '#e5e7eb',
       }}
     >
-      <Avatar account={account} size="md" />
-
-      <div className="flex-1 min-w-0">
-        <div
-          className="text-[13px] font-medium truncate leading-snug"
-          style={{ color: '#111' }}
+      {/* Top: avatar + open label */}
+      <div className="flex items-start justify-between mb-3">
+        <Avatar account={account} size="lg" />
+        <span
+          className="flex items-center gap-1 text-[12px] font-medium px-2 py-1 rounded-lg"
+          style={{
+            color: accent,
+            background: `${accent}14`,
+          }}
         >
+          <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+              d="M7 17L17 7M17 7H7M17 7v10" />
+          </svg>
+          打开
+        </span>
+      </div>
+
+      {/* Account info */}
+      <div className="min-w-0">
+        <div className="text-[15px] font-bold truncate" style={{ color: '#111' }}>
           {account.displayName}
         </div>
         {account.email && account.email !== account.displayName && (
-          <div
-            className="text-[11.5px] truncate leading-snug"
-            style={{ color: 'rgba(0,0,0,.4)' }}
-          >
+          <div className="text-[13px] truncate mt-0.5" style={{ color: 'rgba(0,0,0,.5)' }}>
             {account.email}
           </div>
         )}
+        <div className="text-[12px] mt-1" style={{ color: 'rgba(0,0,0,.38)' }}>
+          {channelLabel(account.channel as string)}
+        </div>
       </div>
 
-      {launchCount > 0 && (
-        <span
-          className="text-[11px] tabular-nums flex-shrink-0"
-          style={{ color: 'rgba(0,0,0,.25)' }}
-        >
-          {launchCount}×
-        </span>
-      )}
-
       {shortcutNum && (
-        <span
-          className="text-[11px] flex-shrink-0 font-mono"
-          style={{ color: 'rgba(0,0,0,.2)', minWidth: 20, textAlign: 'right' }}
+        <div
+          className="absolute bottom-3 right-3 text-[10px] font-mono"
+          style={{ color: 'rgba(0,0,0,.2)' }}
         >
           ⌘{shortcutNum}
-        </span>
+        </div>
       )}
     </button>
   );
 }
 
 function SortMenu({
-  value,
-  onChange,
+  value, onChange, accent
 }: {
   value: SortPreference;
   onChange: (v: SortPreference) => void;
+  accent: string;
 }) {
   const [open, setOpen] = useState(false);
   const options: { value: SortPreference; label: string }[] = [
-    { value: 'Email', label: 'Email' },
-    { value: 'Frequency', label: 'Most Used' },
-    { value: 'Recent', label: 'Recently Used' },
+    { value: 'Email', label: '邮箱' },
+    { value: 'Frequency', label: '最常用' },
+    { value: 'Recent', label: '最近使用' },
   ];
+  const current = options.find(o => o.value === value);
 
   return (
     <div className="relative">
       <button
         onClick={() => setOpen(o => !o)}
-        className="w-7 h-7 flex items-center justify-center rounded-lg transition-colors"
-        style={{ color: open ? '#111' : 'rgba(0,0,0,.35)' }}
-        title="Sort"
+        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-medium border transition-colors"
+        style={{ borderColor: '#d1d5db', color: '#444', background: '#fafafa' }}
       >
         <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
             d="M3 4h13M3 8h9m-9 4h6m4 0l4-4m0 0l4 4m-4-4v12" />
         </svg>
+        {current?.label}
       </button>
-
       {open && (
         <>
+          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
           <div
-            className="fixed inset-0 z-40"
-            onClick={() => setOpen(false)}
-          />
-          <div
-            className="absolute right-0 top-8 z-50 py-1 rounded-xl shadow-xl"
+            className="absolute right-0 top-9 z-50 py-1.5 rounded-xl"
             style={{
               background: '#fff',
               border: '1px solid rgba(0,0,0,.1)',
-              minWidth: 148,
+              minWidth: 136,
               boxShadow: '0 8px 24px rgba(0,0,0,.12)',
             }}
           >
@@ -323,12 +345,15 @@ function SortMenu({
               <button
                 key={opt.value}
                 onClick={() => { onChange(opt.value); setOpen(false); }}
-                className="w-full text-left px-3 py-1.5 text-[13px] flex items-center gap-2 transition-colors hover:bg-gray-50"
-                style={{ color: value === opt.value ? '#1a7a6a' : '#333', fontWeight: value === opt.value ? 500 : 400 }}
+                className="w-full text-left px-3 py-1.5 text-[13px] flex items-center gap-2 hover:bg-gray-50 transition-colors"
+                style={{
+                  color: value === opt.value ? accent : '#333',
+                  fontWeight: value === opt.value ? 600 : 400,
+                }}
               >
                 <span
-                  className="w-1.5 h-1.5 rounded-full flex-shrink-0"
-                  style={{ background: value === opt.value ? '#1a7a6a' : 'transparent' }}
+                  className="w-1.5 h-1.5 rounded-full flex-shrink-0 transition-colors"
+                  style={{ background: value === opt.value ? accent : 'transparent' }}
                 />
                 {opt.label}
               </button>
@@ -339,4 +364,3 @@ function SortMenu({
     </div>
   );
 }
-

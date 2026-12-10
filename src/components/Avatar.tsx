@@ -2,19 +2,24 @@ import type { Account } from '../types';
 
 interface AvatarProps {
   account: Account;
-  size?: 'sm' | 'md';
+  size?: 'sm' | 'md' | 'lg';
 }
 
-// Deterministic soft hue from name — stays in a muted palette
-function hueFromName(name: string): string {
-  const hues = [215, 160, 275, 30, 340, 185, 50, 0];
-  const idx = (name.charCodeAt(0) + (name.charCodeAt(1) || 0)) % hues.length;
-  return `hsl(${hues[idx]}, 28%, 56%)`;
+// Same vivid palette as the original Swift version
+const COLORS = [
+  '#E74C3C', '#E67E22', '#F1C40F', '#2ECC71',
+  '#1ABC9C', '#3498DB', '#9B59B6', '#E91E63',
+  '#FF5722', '#00BCD4', '#8BC34A', '#FF9800',
+];
+
+function colorFromName(name: string): string {
+  const code = [...name].reduce((acc, c) => acc + c.charCodeAt(0), 0);
+  return COLORS[code % COLORS.length];
 }
 
 export function Avatar({ account, size = 'md' }: AvatarProps) {
-  const dim = size === 'sm' ? 28 : 34;
-  const fontSize = size === 'sm' ? 11 : 13;
+  const dim = size === 'sm' ? 30 : size === 'lg' ? 52 : 38;
+  const fontSize = size === 'sm' ? 12 : size === 'lg' ? 20 : 15;
   const initial = (account.displayName?.[0] ?? account.email?.[0] ?? '?').toUpperCase();
 
   if (account.avatarData) {
@@ -34,12 +39,13 @@ export function Avatar({ account, size = 'md' }: AvatarProps) {
         width: dim,
         height: dim,
         fontSize,
-        backgroundColor: hueFromName(account.displayName),
+        background: colorFromName(account.displayName),
       }}
-      className="rounded-full flex items-center justify-center text-white font-medium flex-shrink-0 leading-none"
+      className="rounded-full flex items-center justify-center text-white font-semibold flex-shrink-0 leading-none"
     >
       {initial}
     </div>
   );
 }
+
 
