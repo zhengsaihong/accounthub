@@ -8,39 +8,20 @@
     box-sizing: border-box;
   }
 
-  body {
-    @apply bg-white text-gray-900 select-none;
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  html, body, #root {
+    height: 100%;
     overflow: hidden;
   }
 
-  ::-webkit-scrollbar {
-    width: 6px;
+  body {
+    @apply bg-[#F9F9F9] text-[#111] select-none;
+    font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', sans-serif;
+    font-size: 13px;
   }
 
-  ::-webkit-scrollbar-track {
-    @apply bg-transparent;
-  }
-
-  ::-webkit-scrollbar-thumb {
-    @apply bg-gray-300 rounded-full;
-  }
-
-  ::-webkit-scrollbar-thumb:hover {
-    @apply bg-gray-400;
-  }
+  ::-webkit-scrollbar { width: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(0,0,0,.12); border-radius: 99px; }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(0,0,0,.2); }
 }
 
-@layer components {
-  .card-hover {
-    @apply transition-colors duration-100 rounded-xl hover:bg-gray-100 cursor-pointer;
-  }
-
-  .btn-primary {
-    @apply px-3 py-1.5 text-sm font-medium rounded-lg bg-teal-700 text-white hover:bg-teal-800 transition-colors;
-  }
-
-  .btn-secondary {
-    @apply px-3 py-1.5 text-sm font-medium rounded-lg bg-gray-100 text-gray-700 hover:bg-gray-200 transition-colors;
-  }
-}
