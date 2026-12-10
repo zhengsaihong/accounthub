@@ -15,6 +15,8 @@ pub struct ScanResult {
     pub ready_channels: Vec<ChromeChannel>,
     pub failed_channels: Vec<ChromeChannel>,
     pub blocked_channels: Vec<ChromeChannel>,
+    /// Error messages per channel for debugging
+    pub errors: Vec<String>,
 }
 
 pub struct AccountScanService;
@@ -37,7 +39,9 @@ impl AccountScanService {
                 }
                 Err(e) => {
                     // Channel exists but couldn't be read — real failure
-                    warn!("Failed to scan {}: {}", channel.name(), e);
+                    let msg = format!("{}: {}", channel.name(), e);
+                    warn!("Failed to scan {}", msg);
+                    result.errors.push(msg);
                     result.failed_channels.push(channel.clone());
                     let err_str = e.to_string();
                     if err_str.contains("Permission denied") || err_str.contains("Access is denied") {
@@ -201,6 +205,7 @@ impl AccountScanService {
                     ready_channels: ChromeChannel::all_cases(),
                     failed_channels: vec![],
                     blocked_channels: vec![],
+                    errors: vec![],
                 }
             }
         }

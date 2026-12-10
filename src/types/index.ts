@@ -25,6 +25,7 @@ export interface ScanResult {
   readyChannels: ChromeChannel[];
   failedChannels: ChromeChannel[];
   blockedChannels: ChromeChannel[];
+  errors: string[];
 }
 
 export interface UsageStats {

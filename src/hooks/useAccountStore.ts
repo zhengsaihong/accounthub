@@ -46,6 +46,8 @@ export const useAccountStore = create<AccountStore>((set, get) => ({
         usageStats: stats,
         isScanning: false,
         hasScanned: true,
+        // Show first error detail in status so we can debug
+        statusMessage: result.errors?.length ? result.errors.join(' | ') : '',
       });
     } catch (err) {
       set({

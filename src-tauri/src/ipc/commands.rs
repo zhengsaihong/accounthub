@@ -43,6 +43,7 @@ pub async fn scan_accounts(
             ready_channels: result.ready_channels.clone(),
             failed_channels: result.failed_channels.clone(),
             blocked_channels: result.blocked_channels.clone(),
+            errors: result.errors.clone(),
         });
     }
 
