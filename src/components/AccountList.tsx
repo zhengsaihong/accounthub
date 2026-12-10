@@ -3,6 +3,7 @@ import type { Account, SortPreference } from '../types';
 import { useAccountStore } from '../hooks/useAccountStore';
 import { Avatar } from './Avatar';
 import { AccountDetail, ContextMenuPopup } from './AccountDetail';
+import { PermissionCheck } from './PermissionCheck';
 
 interface ContextMenu { x: number; y: number; account: Account; }
 
@@ -74,6 +75,7 @@ export function AccountList() {
   const [searchFocused, setSearchFocused] = useState(false);
   const [contextMenu, setContextMenu] = useState<ContextMenu | null>(null);
   const [detailAccount, setDetailAccount] = useState<Account | null>(null);
+  const [showPermissions, setShowPermissions] = useState(false);
 
   useEffect(() => {
     scan();
@@ -117,6 +119,17 @@ export function AccountList() {
         </h1>
         <div className="flex items-center gap-2 mt-1.5">
           <SortMenu value={sortPreference} onChange={setSortPreference} accent={accent} />
+          <button
+            onClick={() => setShowPermissions(true)}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-medium border transition-colors"
+            style={{ borderColor: '#d1d5db', color: '#444', background: '#fafafa' }}
+          >
+            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+            </svg>
+            权限
+          </button>
           <button
             onClick={() => scan(true)}
             disabled={isScanning}
@@ -236,6 +249,11 @@ export function AccountList() {
           </div>
         )}
       </div>
+
+      {/* Permission check */}
+      {showPermissions && (
+        <PermissionCheck onDone={() => { setShowPermissions(false); scan(true); }} />
+      )}
 
       {/* Context menu */}
       {contextMenu && (
