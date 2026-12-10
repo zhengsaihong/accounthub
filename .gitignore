@@ -1,0 +1,9 @@
+.DS_Store
+.xcodeproj/
+*.swiftpm/
+.build/
+build/
+dist/
+*.dmg
+*.zip
+.idea/
