@@ -1,9 +1,29 @@
+# macOS
 .DS_Store
-.xcodeproj/
-*.swiftpm/
+.AppleDouble
+.LSOverride
+
+# Build and compilation
 .build/
 build/
 dist/
+*.app
+
+# Xcode
+*.xcodeproj/
+*.xcworkspace/
+*.swiftpm/
+
+# IDE
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Release artifacts
 *.dmg
 *.zip
-.idea/
+*.tar.gz
