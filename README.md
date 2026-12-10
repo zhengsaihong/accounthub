@@ -3,65 +3,67 @@
   
   # AccountHub
   
-  快速切换和启动 Chrome 浏览器中的多个账号
+  Quickly switch and launch multiple Google accounts in Chrome
   
   [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
   [![macOS 15.0+](https://img.shields.io/badge/macOS-15.0+-blue.svg)](https://www.apple.com/macos)
+  
+  [English](README.md) | [中文](README.zh.md)
 </div>
 
-## 为什么需要这个工具？
+## Why Do You Need This?
 
-在日常工作中，很多人需要管理多个 Google 账号——用于不同的项目、客户或工作角色。然而 Chrome 浏览器本身存在几个痛点：
+Managing multiple Google accounts is common in modern work — different accounts for different projects, clients, or roles. However, Chrome has several pain points:
 
-- **切换困难** - 在多个账号之间切换需要点击用户头像、选择账号，操作繁琐且耗时
-- **无法搜索** - 账号列表没有搜索功能，当账号众多时难以快速定位
-- **没有快捷方式** - 无法通过键盘快捷键快速打开特定账号
-- **难以追踪** - 不知道哪些账号最常用，账号列表混乱无序
+- **Tedious Switching** - Switching accounts requires clicking your profile, selecting the account, and waiting
+- **No Search** - No way to search through your accounts when you have many
+- **No Keyboard Shortcuts** - Can't quickly launch specific accounts via keyboard
+- **Hard to Track Usage** - Don't know which accounts you use most frequently
 
-**AccountHub** 就是为了解决这些问题而生的。它让你可以像使用应用启动器一样管理和启动 Chrome 账号，从菜单栏秒速切换，还能用键盘快捷键快速打开常用账号。
+**AccountHub** solves these problems. It lets you manage and launch Chrome accounts like an app launcher — switch from the menu bar in a second, and use keyboard shortcuts (Cmd+1–9) for your most-used accounts.
 
-## 功能
+## Features
 
-- 🔄 **快速切换** - 在 Chrome 中快速切换不同的账号
-- 📋 **账号列表** - 显示所有已配置的 Chrome 账号和状态
-- 🎨 **菜单栏** - 从菜单栏快速访问账号列表
-- ⌨️ **快捷键** - Cmd+1 到 Cmd+9 快速启动账号
-- 📊 **使用统计** - 记录和排序最常用/最近使用的账号
-- 🔐 **权限检查** - 一键检查必要权限
+- 🔄 **Quick Switch** - Instantly switch between Chrome accounts
+- 📋 **Account List** - View all configured Chrome accounts and their status
+- 🎨 **Menu Bar** - Quick access from the menu bar
+- ⌨️ **Keyboard Shortcuts** - Cmd+1 to Cmd+9 to launch the top 9 search results
+- 📊 **Usage Stats** - Track and sort by most-used or recently-used accounts
+- 🔐 **Permission Check** - One-click permission verification
 
-## 系统要求
+## System Requirements
 
 - macOS 15.0+
-- Chrome, Chrome Beta, Chrome Dev 或 Chrome Canary
+- Chrome, Chrome Beta, Chrome Dev, or Chrome Canary
 
-## 快速开始
+## Quick Start
 
-1. 下载最新版本
-2. 拖入 Applications 文件夹
-3. 首次运行时完成权限检查
-4. 点击菜单栏图标或打开主窗口
+1. Download the latest version from [Releases](../../releases)
+2. Drag to Applications folder
+3. Run and complete permission check on first launch
+4. Click the menu bar icon or open the main window
 
-## 权限
+## Permissions
 
-应用需要以下权限才能正常工作：
+This app requires the following permissions to work properly:
 
-- **文件访问** - 读取 Chrome 配置文件和账号信息
-- **辅助功能** - 在 Chrome 运行时切换账号窗口
+- **File Access** - Read Chrome configuration and account data
+- **Accessibility** - Switch Chrome windows when needed
 
-## 排序方式
+## Sorting Options
 
-- 邮箱 - 按账号邮箱字母排序
-- 最常用 - 按启动次数排序
-- 最近使用 - 按最后使用时间排序
+- **Email** - Sort accounts alphabetically by email
+- **Frequency** - Sort by how often you launch accounts
+- **Recent** - Sort by when you last opened accounts
 
-## 快捷键
+## Keyboard Shortcuts
 
-- Cmd+1 到 Cmd+9 - 快速打开搜索结果中的前 9 个账号
+- **Cmd+1 to Cmd+9** - Launch the first 9 search results
 
-## 开源
+## License
 
-本项目采用 MIT 许可证开源。详见 [LICENSE](LICENSE) 文件。
+This project is licensed under the MIT License. See [LICENSE](LICENSE) for details.
 
-## 感谢
+## Built With
 
-Built with SwiftUI and ❤️
+SwiftUI and ❤️
