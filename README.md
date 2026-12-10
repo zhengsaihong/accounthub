@@ -1,4 +1,13 @@
-# AccountHub
+<div align="center">
+  <img src="logo.png" alt="AccountHub" width="120" height="120" />
+  
+  # AccountHub
+  
+  快速切换和启动 Chrome 浏览器中的多个账号
+  
+  [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+  [![macOS 15.0+](https://img.shields.io/badge/macOS-15.0+-blue.svg)](https://www.apple.com/macos)
+</div>
 
 ## 为什么需要这个工具？
 
