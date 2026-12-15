@@ -1,32 +1,49 @@
-# React + TypeScript + Vite
+# AccountHub
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Switch between Chrome profiles from one window. The same app runs on macOS and Windows.
 
-Currently, two official plugins are available:
+[中文](README.zh.md)
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## What it does
 
-## React Compiler
+- Lists accounts from Chrome, Chrome Beta, Chrome Dev, and Chrome Canary
+- Searches by name or email, including fuzzy matches, and puts an exact email first
+- Opens the first nine results with Command+1–9 on macOS or Ctrl+1–9 on Windows
+- Sorts by email, launch count, or last launch
+- Shows which accounts already have a Chrome window open
+- Remembers a manual Google sign-in check: usable, sign-in required, or verification required
+- Keeps a menu-bar window on macOS and a tray window on Windows
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## How a profile opens
 
-## Expanding the Oxlint configuration
+On macOS, if that Chrome channel is already running, AccountHub presses its Profiles menu item. That needs Accessibility permission. Otherwise it starts Chrome with `--profile-directory`.
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
+On Windows, Chrome is started or focused with `--profile-directory`. Windows does not ask for an accessibility permission.
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+Opening the Google Account page always passes the URL through, so Chrome opens that page in the selected profile.
+
+## Permissions
+
+The first launch asks for a permission check.
+
+- **Chrome files:** On macOS, choose `~/Library/Application Support/Google` or one Chrome folder inside it. AccountHub remembers that permission and uses it to read `Local State` and profile pictures. On Windows, it reads `%LOCALAPPDATA%\Google` directly; choose a folder only if that read fails.
+- **Accessibility:** macOS only. It is used to switch the running Chrome window and to see which windows are open.
+
+## Develop
+
+```bash
+npm install
+npm run tauri:dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Rust tests:
+
+```bash
+cd src-tauri && cargo test
+```
+
+A packaged app needs the platform WebView (WKWebView on macOS, WebView2 on Windows), Rust, and Node.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

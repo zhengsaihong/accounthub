@@ -1,123 +1,70 @@
 use serde::{Deserialize, Serialize};
-use super::chrome_channel::ChromeChannel;
 
-/// A Chrome account / profile
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+use super::chrome_channel::ChromeChannel;
+use super::profile::ProfileRecord;
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct Account {
-    /// Unique ID: "{channel}:{profile_directory}"
     pub id: String,
-    /// Chrome profile directory name, e.g. "Default" or "Profile 1"
-    pub profile_directory: String,
-    /// Chrome channel (stable, beta, dev, canary)
     pub channel: ChromeChannel,
-    /// Display name from Chrome profile
+    pub profile_directory: String,
     pub display_name: String,
-    /// Email address (Google account)
     pub email: Option<String>,
-    /// Base64-encoded avatar image data
-    pub avatar_data: Option<String>,
-    /// Profile name (from Local State)
     pub local_name: String,
-    /// Text used for search (combination of name, email, profile directory)
+    pub menu_title: String,
+    pub window_profile_name: String,
+    pub avatar_data: Option<String>,
     pub search_text: String,
 }
 
 impl Account {
-    pub fn new(
-        profile_directory: String,
+    pub fn from_profile(
         channel: ChromeChannel,
-        display_name: String,
-        email: Option<String>,
+        profile_directory: String,
+        profile: &ProfileRecord,
+        others: &[ProfileRecord],
         avatar_data: Option<String>,
-        local_name: String,
     ) -> Self {
-        let id = format!("{}:{}", channel.id(), profile_directory);
-        let search_text = format!(
-            "{} {} {}",
-            display_name,
-            email.as_deref().unwrap_or(""),
-            profile_directory
-        )
-        .to_lowercase();
-
+        let menu_title = profile.menu_title(others);
+        let email = profile.user_name.clone().filter(|email| !email.is_empty());
         Self {
-            id,
-            profile_directory,
+            id: format!("{}:{profile_directory}", channel.id()),
             channel,
-            display_name,
-            email,
+            profile_directory,
+            display_name: profile.display_name(),
+            search_text: profile.search_text(),
+            local_name: profile.local_name(),
+            window_profile_name: profile.window_profile_name(&menu_title),
+            menu_title,
             avatar_data,
-            local_name,
-            search_text,
+            email,
         }
     }
 }
 
-/// Decoded Chrome Local State JSON structure
-#[derive(Debug, Deserialize)]
-pub struct ChromeLocalState {
-    pub profile: Option<ChromeProfilesState>,
-}
-
-#[derive(Debug, Deserialize)]
-pub struct ChromeProfilesState {
-    pub info_cache: Option<std::collections::HashMap<String, ChromeProfileInfo>>,
-}
-
-#[derive(Debug, Deserialize, Clone)]
-pub struct ChromeProfileInfo {
-    pub name: Option<String>,
-    #[serde(rename = "user_name")]
-    pub user_name: Option<String>,
-    #[serde(rename = "gaia_given_name")]
-    pub gaia_given_name: Option<String>,
-    #[serde(rename = "last_downloaded_gaia_picture_url_with_size")]
-    pub avatar_url: Option<String>,
-}
-
-/// Account check result for tracking Google sign-in status
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub enum CheckResult {
-    SignedIn,
-    SignedOut,
-    Unknown,
-}
-
-impl CheckResult {
-    pub fn label(&self) -> &str {
-        match self {
-            CheckResult::SignedIn => "Signed In",
-            CheckResult::SignedOut => "Signed Out",
-            CheckResult::Unknown => "Not checked",
-        }
+pub fn is_valid_profile_directory(name: &str) -> bool {
+    if name == "Default" {
+        return true;
     }
+    let Some(suffix) = name.strip_prefix("Profile ") else {
+        return false;
+    };
+    !suffix.is_empty() && suffix.chars().all(|c| c.is_ascii_digit())
 }
 
-/// Sort preference for account list
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
-#[serde(rename_all = "camelCase")]
-pub enum SortPreference {
-    #[default]
-    Email,
-    Frequency,
-    Recent,
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-impl SortPreference {
-    pub fn label(&self) -> &str {
-        match self {
-            SortPreference::Email => "Email",
-            SortPreference::Frequency => "Most Used",
-            SortPreference::Recent => "Recently Used",
-        }
-    }
-
-    pub fn all_cases() -> Vec<SortPreference> {
-        vec![
-            SortPreference::Email,
-            SortPreference::Frequency,
-            SortPreference::Recent,
-        ]
+    #[test]
+    fn accepts_default_and_numbered_profiles_only() {
+        assert!(is_valid_profile_directory("Default"));
+        assert!(is_valid_profile_directory("Profile 1"));
+        assert!(is_valid_profile_directory("Profile 12"));
+        assert!(!is_valid_profile_directory("Profile"));
+        assert!(!is_valid_profile_directory("Profile abc"));
+        assert!(!is_valid_profile_directory("System Profile"));
+        assert!(!is_valid_profile_directory("Guest Profile"));
     }
 }

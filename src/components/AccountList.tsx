@@ -1,414 +1,248 @@
-import React, { useMemo, useState, useRef, useEffect } from 'react';
-import type { Account, SortPreference } from '../types';
-import { useAccountStore } from '../hooks/useAccountStore';
-import { Avatar } from './Avatar';
-import { AccountDetail, ContextMenuPopup } from './AccountDetail';
-import { PermissionCheck } from './PermissionCheck';
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useAccountStore } from "../hooks/useAccountStore";
+import { channelName, launchError, useCopy } from "../i18n";
+import { searchAccounts, singleLaunchTarget, sortAccounts } from "../search";
+import type { Account, SortPreference } from "../types";
+import { About } from "./About";
+import { AccountDetail } from "./AccountDetail";
+import { Avatar } from "./Avatar";
+import { PermissionCheck } from "./PermissionCheck";
 
-interface ContextMenu { x: number; y: number; account: Account; }
-
-function fuzzyMatch(query: string, text: string): boolean {
-  if (!query) return true;
-  const q = query.toLowerCase();
-  const t = text.toLowerCase();
-  if (t.includes(q)) return true;
-  let qi = 0;
-  for (const c of t) {
-    if (c === q[qi]) qi++;
-    if (qi === q.length) return true;
-  }
-  return false;
-}
-
-function sortAccounts(
-  accounts: Account[],
-  pref: SortPreference,
-  launchCount: (id: string) => number,
-  lastLaunch: (id: string) => Date | null
-): Account[] {
-  const sorted = [...accounts];
-  if (pref === 'Email') {
-    sorted.sort((a, b) => {
-      if (a.email && !b.email) return -1;
-      if (!a.email && b.email) return 1;
-      return (a.email ?? a.displayName).localeCompare(b.email ?? b.displayName);
-    });
-  } else if (pref === 'Frequency') {
-    sorted.sort((a, b) => {
-      const diff = launchCount(b.id) - launchCount(a.id);
-      if (diff !== 0) return diff;
-      return (a.email ?? a.displayName).localeCompare(b.email ?? b.displayName);
-    });
-  } else if (pref === 'Recent') {
-    sorted.sort((a, b) => {
-      const aDate = lastLaunch(a.id);
-      const bDate = lastLaunch(b.id);
-      if (bDate && aDate) return bDate.getTime() - aDate.getTime();
-      if (bDate) return 1;
-      if (aDate) return -1;
-      return (a.email ?? a.displayName).localeCompare(b.email ?? b.displayName);
-    });
-  }
-  return sorted;
-}
-
-// Channel display name (short)
-function channelLabel(channelId: string): string {
-  switch (channelId) {
-    case 'stable': return 'Chrome';
-    case 'beta':   return 'Chrome Beta';
-    case 'dev':    return 'Chrome Dev';
-    case 'canary': return 'Chrome Canary';
-    default:       return 'Chrome';
+declare global {
+  interface Window {
+    __ACCOUNTHUB_VIEW__?: string;
   }
 }
+
+const compact = window.__ACCOUNTHUB_VIEW__ === "compact";
 
 export function AccountList() {
-  const {
-    accounts, failedChannels, isScanning, hasScanned,
-    sortPreference, statusMessage, scan, launch,
-    setSortPreference, launchCount, lastLaunch,
-  } = useAccountStore();
-
-  const [query, setQuery] = useState('');
+  const copy = useCopy();
   const searchRef = useRef<HTMLInputElement>(null);
-  const [searchFocused, setSearchFocused] = useState(false);
-  const [contextMenu, setContextMenu] = useState<ContextMenu | null>(null);
-  const [detailAccount, setDetailAccount] = useState<Account | null>(null);
-  const [showPermissions, setShowPermissions] = useState(false);
+  const [query, setQuery] = useState("");
+  const [focused, setFocused] = useState(false);
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; id: string } | null>(null);
+  const [permissionsRequested, setShowPermissions] = useState(false);
+  const [showAbout, setShowAbout] = useState(false);
+  const [accessibilityPrompt, setAccessibilityPrompt] = useState(false);
+  const [windowFocused, setWindowFocused] = useState(true);
+  const store = useAccountStore();
+  const showPermissions = permissionsRequested || (!compact && store.meta?.setupComplete === false);
 
   useEffect(() => {
-    scan();
-    searchRef.current?.focus();
+    void useAccountStore.getState().bootstrap();
+    const unlisten = listen("show-about", () => setShowAbout(true));
+    const focus = getCurrentWindow().onFocusChanged(({ payload }) => {
+      setWindowFocused(payload);
+      if (payload) void useAccountStore.getState().scan();
+    });
+    return () => {
+      void unlisten.then((stop) => stop());
+      void focus.then((stop) => stop());
+    };
   }, []);
 
-  const sortedAccounts = useMemo(
-    () => sortAccounts(accounts, sortPreference, launchCount, lastLaunch),
-    [accounts, sortPreference, launchCount, lastLaunch]
+  const sorted = useMemo(
+    () => sortAccounts(store.accounts, store.sortPreference, store.usage),
+    [store.accounts, store.sortPreference, store.usage],
   );
+  const matches = useMemo(() => searchAccounts(query, sorted), [query, sorted]);
+  const multipleChannels = new Set(store.accounts.map((account) => account.channel)).size > 1;
+  const detail = store.accounts.find((account) => account.id === detailId) ?? null;
+  const permissionsOk = store.scanned && store.readyChannels.length > 0 && store.failedChannels.length === 0 && (!store.meta?.accessibilityRequired || store.meta.accessibilityGranted);
+  const status = store.status ? launchError(copy, store.status) : "";
+  const bootstrapFailed = !store.bootstrapped && !store.meta && Boolean(store.status);
+  const modalOpen = showPermissions || showAbout || accessibilityPrompt;
 
-  const matches = useMemo(() => {
-    if (!query.trim()) return sortedAccounts;
-    return sortedAccounts.filter(a => fuzzyMatch(query.trim(), a.searchText));
-  }, [sortedAccounts, query]);
+  useEffect(() => {
+    if (!modalOpen && !detail) searchRef.current?.focus();
+  }, [modalOpen, detail]);
 
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.metaKey || e.ctrlKey) {
-      const num = parseInt(e.key);
-      if (num >= 1 && num <= 9) {
-        const target = matches[num - 1];
-        if (target) { e.preventDefault(); launch(target.id); }
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (compact && event.key === "Escape") {
+        void invoke("hide_compact_window");
+        return;
       }
-    }
-    if (e.key === 'Enter' && matches.length === 1) launch(matches[0].id);
-  };
+      const platform = useAccountStore.getState().meta?.platform;
+      const shortcut = platform === "windows" ? event.ctrlKey && !event.metaKey : event.metaKey && !event.ctrlKey;
+      if (modalOpen || menu || detail || !shortcut || event.altKey || event.shiftKey || event.repeat || event.isComposing) return;
+      if (event.key < "1" || event.key > "9") return;
+      const account = matches[Number(event.key) - 1];
+      if (!account) return;
+      event.preventDefault();
+      void launch(account);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [matches, detail, modalOpen, menu]);
 
-  // Accent color matching the original teal
-  const accent = '#0D7F72';
+  async function launch(account: Account, url?: string) {
+    const current = useAccountStore.getState();
+    if (!current.readyChannels.includes(account.channel)) return;
+    await current.launch(account.id, url);
+    const next = useAccountStore.getState().status;
+    if (next.includes("accessibility-disabled")) {
+      if (compact) setAccessibilityPrompt(true);
+      else setShowPermissions(true);
+    }
+  }
+
+  function submitSearch() {
+    const target = singleLaunchTarget(query, matches);
+    if (target) void launch(target);
+  }
 
   return (
-    <div className="flex flex-col h-full bg-white" onKeyDown={handleKeyDown}>
+    <main className={compact ? `app compact${windowFocused ? "" : " inactive"}` : "app"} onMouseDown={() => setMenu(null)}>
+      <header>
+        <h1>{copy.title}</h1>
+        {compact ? (
+          <button type="button" onClick={() => void invoke("show_main_window")}>{copy.openMain}</button>
+        ) : (
+          <div className="row" inert={!store.meta || modalOpen}>
+            <SortMenu copy={copy} value={store.sortPreference} onChange={(value) => void store.setSort(value)} />
+            {!permissionsOk && (
+              <button type="button" onClick={() => { setShowPermissions(true); void store.scan(); }}>{copy.permissions}</button>
+            )}
+            <button className="icon-button" type="button" aria-label={copy.aboutTitle} onClick={() => setShowAbout(true)}>i</button>
+          </div>
+        )}
+      </header>
 
-      {/* Header */}
-      <div className="flex items-start justify-between px-6 pt-7 pb-0">
-        <h1
-          className="text-[32px] font-bold leading-tight tracking-tight"
-          style={{ color: '#111', letterSpacing: '-0.3px' }}
-        >
-          Google 账号
-        </h1>
-        <div className="flex items-center gap-2 mt-1.5">
-          <SortMenu value={sortPreference} onChange={setSortPreference} accent={accent} />
-          <button
-            onClick={() => setShowPermissions(true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-medium border transition-colors"
-            style={{ borderColor: '#d1d5db', color: '#444', background: '#fafafa' }}
-          >
-            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-            </svg>
-            权限
-          </button>
-          <button
-            onClick={() => scan(true)}
-            disabled={isScanning}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-medium border transition-colors disabled:opacity-40"
-            style={{ borderColor: '#d1d5db', color: '#444', background: '#fafafa' }}
-            title="Refresh"
-          >
-            <svg className={`w-3.5 h-3.5 ${isScanning ? 'animate-spin' : ''}`}
-              fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-            </svg>
-            刷新
-          </button>
-        </div>
-      </div>
-
-      {/* Search bar — big, with teal focus ring like original */}
-      <div className="px-6 pt-5 pb-3">
-        <div
-          className="flex items-center gap-3 px-4 py-3 rounded-xl transition-all"
-          style={{
-            border: `1.5px solid ${searchFocused ? accent : '#d1d5db'}`,
-            boxShadow: searchFocused ? `0 0 0 3px ${accent}22` : 'none',
-            background: '#fff',
-          }}
-        >
-          <svg className="w-4 h-4 flex-shrink-0" style={{ color: searchFocused ? accent : '#9ca3af' }}
-            fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-              d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-          </svg>
-          <input
-            ref={searchRef}
-            value={query}
-            onChange={e => setQuery(e.target.value)}
-            onFocus={() => setSearchFocused(true)}
-            onBlur={() => setSearchFocused(false)}
-            placeholder="搜索邮箱或名称"
-            className="flex-1 text-[15px] outline-none bg-transparent"
-            style={{ color: '#111' }}
-          />
-          {query && (
-            <button
-              onClick={() => { setQuery(''); searchRef.current?.focus(); }}
-              className="w-5 h-5 rounded-full flex items-center justify-center text-[12px] flex-shrink-0"
-              style={{ background: 'rgba(0,0,0,.18)', color: '#fff' }}
-            >×</button>
-          )}
-        </div>
-      </div>
-
-      {/* Notices */}
-      {(statusMessage || failedChannels.length > 0) && (
-        <div className="px-6 pb-2">
-          {statusMessage && (
-            <p className="text-[13px] text-red-600">{statusMessage}</p>
-          )}
-          {failedChannels.length > 0 && (
-            <div className="flex items-center gap-2 text-[13px]" style={{ color: '#7a6000' }}>
-              <span>无法读取部分 Chrome 账号。</span>
-              <button onClick={() => scan(true)} className="underline underline-offset-2">重试</button>
+      {detail ? (
+        <AccountDetail account={detail} copy={copy} status={status} onBack={() => setDetailId(null)} onLaunch={(account, url) => void launch(account, url)} />
+      ) : (
+        <>
+          <label className={focused ? "search focused" : "search"}>
+            <span aria-hidden="true">⌕</span>
+            <input
+              ref={searchRef}
+              value={query}
+              placeholder={copy.search}
+              onChange={(event) => setQuery(event.target.value)}
+              onFocus={() => setFocused(true)}
+              onBlur={() => setFocused(false)}
+              onKeyDown={(event) => { if (event.key === "Enter" && !event.nativeEvent.isComposing && !event.repeat && !modalOpen && !menu) submitSearch(); }}
+            />
+            {query && <button type="button" aria-label={copy.clear} onClick={() => { setQuery(""); searchRef.current?.focus(); }}>×</button>}
+          </label>
+          {(status || store.scanFailed) && (
+            <div className="status">
+              <span>{store.scanFailed ? copy.couldNotRefresh : status}</span>
+              {bootstrapFailed && <button type="button" onClick={() => void store.bootstrap()}>{copy.retry}</button>}
+              {store.scanFailed && <button type="button" disabled={store.scanning} onClick={() => void store.scan()}>{copy.retry}</button>}
             </div>
           )}
-        </div>
-      )}
-
-      {/* Count row */}
-      {hasScanned && (
-        <div className="px-6 pb-3 flex items-center justify-between">
-          <span className="text-[13px]" style={{ color: 'rgba(0,0,0,.45)' }}>
-            {query.trim()
-              ? `搜索结果 · ${matches.length}`
-              : `全部账号 · ${accounts.length}`}
-          </span>
-          <span className="text-[12px]" style={{ color: 'rgba(0,0,0,.35)' }}>
-            右键点击账号查看详情
-          </span>
-        </div>
-      )}
-
-      {/* Card grid */}
-      <div className="flex-1 overflow-y-auto px-5 pb-5">
-        {isScanning && accounts.length === 0 ? (
-          <div className="flex items-center justify-center gap-2 h-32" style={{ color: 'rgba(0,0,0,.35)' }}>
-            <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-            </svg>
-            <span className="text-[14px]">正在扫描 Chrome 账号…</span>
+          {store.meta?.accessibilityRequired && !store.meta.accessibilityGranted && (
+            <div className="banner">
+              <span>{copy.accessibilityNeeded}</span>
+              <button type="button" onClick={() => compact ? void invoke("open_accessibility_settings") : setShowPermissions(true)}>
+                {compact ? copy.openSettings : copy.permissionCheck}
+              </button>
+            </div>
+          )}
+          {store.failedChannels.length > 0 && (
+            <div className="banner">
+              <span>{store.readyChannels.length === 0 ? copy.couldNotRefresh : copy.couldNotRefreshSome}</span>
+              {store.accounts.some((account) => store.failedChannels.includes(account.channel)) && <p>{copy.cachedUntilRefresh}</p>}
+              <button type="button" disabled={store.scanning} onClick={() => void store.scan()}>{copy.retry}</button>
+            </div>
+          )}
+          <div className="count-row">
+            <strong>{query.trim() ? copy.results(matches.length) : copy.all(store.accounts.length)}</strong>
+            {matches.length > 0 && <span>{copy.detailsHint}</span>}
           </div>
-        ) : matches.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-32 gap-1" style={{ color: 'rgba(0,0,0,.35)' }}>
-            <svg className="w-8 h-8 mb-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5}
-                d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-            </svg>
-            <span className="text-[14px]">
-              {accounts.length === 0 ? '未找到账号' : '没有匹配的账号'}
-            </span>
-          </div>
-        ) : (
-          <div
-            className="grid gap-3"
-            style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))' }}
-          >
-            {matches.map((account, idx) => (
-              <AccountCard
-                key={account.id}
-                account={account}
-                shortcutNum={idx < 9 ? idx + 1 : undefined}
-                onLaunch={() => launch(account.id)}
-                onContextMenu={(x, y) => setContextMenu({ x, y, account })}
-                accent={accent}
-              />
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Permission check */}
-      {showPermissions && (
-        <PermissionCheck onDone={() => { setShowPermissions(false); scan(true); }} />
+          <section className="results">
+            {store.scanning && store.accounts.length === 0 ? (
+              <p className="empty">{copy.finding}</p>
+            ) : matches.length === 0 ? (
+              <p className="empty">{store.accounts.length === 0 ? copy.none : copy.noMatch}</p>
+            ) : (
+              <div className={compact ? "list" : "grid"}>
+                {matches.map((account) => {
+                  const ready = store.readyChannels.includes(account.channel);
+                  const open = store.openAccountIds.includes(account.id);
+                  return (
+                    <button
+                      key={account.id}
+                      type="button"
+                      className="card"
+                      disabled={!ready}
+                      title={account.email ?? account.displayName}
+                      onClick={() => void launch(account)}
+                      onContextMenu={(event) => { event.preventDefault(); setMenu({ x: event.clientX, y: event.clientY, id: account.id }); }}
+                    >
+                      <span className="card-top">
+                        <Avatar account={account} size={compact ? 30 : 42} />
+                        {open && <i className="dot" title={copy.windowOpen} />}
+                        <em>{copy.open}</em>
+                      </span>
+                      <strong>{account.displayName}</strong>
+                      {account.email && account.email.localeCompare(account.displayName, undefined, { sensitivity: "accent" }) !== 0 && <small>{account.email}</small>}
+                      {multipleChannels && <small className="channel">{channelName(account.channel)}</small>}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        </>
       )}
 
-      {/* Context menu */}
-      {contextMenu && (
-        <ContextMenuPopup
-          menu={contextMenu}
-          onDetail={(acc) => setDetailAccount(acc)}
-          onDismiss={() => setContextMenu(null)}
-        />
-      )}
-
-      {/* Detail panel */}
-      {detailAccount && (
-        <AccountDetail
-          account={detailAccount}
-          onClose={() => setDetailAccount(null)}
-          onLaunch={(id, url) => launch(id, url)}
-        />
-      )}
-    </div>
-  );
-}
-
-function AccountCard({
-  account, shortcutNum, onLaunch, onContextMenu, accent
-}: {
-  account: Account;
-  shortcutNum?: number;
-  onLaunch: () => void;
-  onContextMenu: (x: number, y: number) => void;
-  accent: string;
-}) {
-  const [hovered, setHovered] = useState(false);
-
-  const handleContextMenu = (e: React.MouseEvent) => {
-    e.preventDefault();
-    onContextMenu(e.clientX, e.clientY);
-  };
-
-  return (
-    <button
-      onClick={onLaunch}
-      onContextMenu={handleContextMenu}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      className="text-left rounded-2xl p-4 w-full transition-colors"
-      style={{
-        background: hovered ? '#f5f5f5' : '#fff',
-        border: '1.5px solid',
-        borderColor: hovered ? '#c8c8c8' : '#e5e7eb',
-      }}
-    >
-      {/* Top: avatar + open label */}
-      <div className="flex items-start justify-between mb-3">
-        <Avatar account={account} size="lg" />
-        <span
-          className="flex items-center gap-1 text-[12px] font-medium px-2 py-1 rounded-lg"
-          style={{
-            color: accent,
-            background: `${accent}14`,
-          }}
-        >
-          <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-              d="M7 17L17 7M17 7H7M17 7v10" />
-          </svg>
-          打开
-        </span>
-      </div>
-
-      {/* Account info */}
-      <div className="min-w-0">
-        <div className="text-[15px] font-bold truncate" style={{ color: '#111' }}>
-          {account.displayName}
-        </div>
-        {account.email && account.email !== account.displayName && (
-          <div className="text-[13px] truncate mt-0.5" style={{ color: 'rgba(0,0,0,.5)' }}>
-            {account.email}
-          </div>
-        )}
-        <div className="text-[12px] mt-1" style={{ color: 'rgba(0,0,0,.38)' }}>
-          {channelLabel(account.channel as string)}
-        </div>
-      </div>
-
-      {shortcutNum && (
+      {menu && (
         <div
-          className="absolute bottom-3 right-3 text-[10px] font-mono"
-          style={{ color: 'rgba(0,0,0,.2)' }}
+          className="context"
+          style={{ left: menu.x, top: menu.y }}
+          role="menu"
+          onMouseDown={(event) => event.stopPropagation()}
         >
-          ⌘{shortcutNum}
+          <button type="button" onClick={() => { setDetailId(menu.id); setMenu(null); }}>{copy.details}</button>
         </div>
       )}
-    </button>
+      {showPermissions && (
+        <PermissionCheck copy={copy} onClose={async () => {
+          if (store.meta?.setupComplete || await store.completeSetup()) setShowPermissions(false);
+        }} />
+      )}
+      {showAbout && <About copy={copy} version={store.meta?.version ?? ""} onClose={() => setShowAbout(false)} />}
+      {accessibilityPrompt && (
+        <div className="sheet-backdrop">
+          <section className="prompt" role="alertdialog">
+            <h2>{copy.allowAccessibility}</h2>
+            <p>{copy.accessibilityExplain}</p>
+            <div className="row">
+              <button type="button" onClick={() => { void invoke("open_accessibility_settings"); setAccessibilityPrompt(false); }}>{copy.openSettings}</button>
+              <button type="button" onClick={() => setAccessibilityPrompt(false)}>{copy.later}</button>
+            </div>
+          </section>
+        </div>
+      )}
+    </main>
   );
 }
 
-function SortMenu({
-  value, onChange, accent
-}: {
-  value: SortPreference;
-  onChange: (v: SortPreference) => void;
-  accent: string;
-}) {
+function SortMenu({ copy, value, onChange }: { copy: ReturnType<typeof useCopy>; value: SortPreference; onChange: (value: SortPreference) => void }) {
   const [open, setOpen] = useState(false);
   const options: { value: SortPreference; label: string }[] = [
-    { value: 'Email', label: '邮箱' },
-    { value: 'Frequency', label: '最常用' },
-    { value: 'Recent', label: '最近使用' },
+    { value: "email", label: copy.sortEmail },
+    { value: "frequency", label: copy.sortFrequency },
+    { value: "recent", label: copy.sortRecent },
   ];
-  const current = options.find(o => o.value === value);
-
+  const current = options.find((option) => option.value === value)?.label ?? copy.sort;
   return (
-    <div className="relative">
-      <button
-        onClick={() => setOpen(o => !o)}
-        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-medium border transition-colors"
-        style={{ borderColor: '#d1d5db', color: '#444', background: '#fafafa' }}
-      >
-        <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-            d="M3 4h13M3 8h9m-9 4h6m4 0l4-4m0 0l4 4m-4-4v12" />
-        </svg>
-        {current?.label}
-      </button>
+    <div className="menu">
+      <button type="button" onClick={() => setOpen((state) => !state)}>{copy.sort}: {current}</button>
       {open && (
-        <>
-          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div
-            className="absolute right-0 top-9 z-50 py-1.5 rounded-xl"
-            style={{
-              background: '#fff',
-              border: '1px solid rgba(0,0,0,.1)',
-              minWidth: 136,
-              boxShadow: '0 8px 24px rgba(0,0,0,.12)',
-            }}
-          >
-            {options.map(opt => (
-              <button
-                key={opt.value}
-                onClick={() => { onChange(opt.value); setOpen(false); }}
-                className="w-full text-left px-3 py-1.5 text-[13px] flex items-center gap-2 hover:bg-gray-50 transition-colors"
-                style={{
-                  color: value === opt.value ? accent : '#333',
-                  fontWeight: value === opt.value ? 600 : 400,
-                }}
-              >
-                <span
-                  className="w-1.5 h-1.5 rounded-full flex-shrink-0 transition-colors"
-                  style={{ background: value === opt.value ? accent : 'transparent' }}
-                />
-                {opt.label}
-              </button>
-            ))}
-          </div>
-        </>
+        <div className="menu-panel" role="menu">
+          {options.map((option) => (
+            <button key={option.value} type="button" role="menuitem" onClick={() => { onChange(option.value); setOpen(false); }}>{option.label}</button>
+          ))}
+        </div>
       )}
     </div>
   );

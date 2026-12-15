@@ -1,62 +1,63 @@
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 use std::fs;
+use std::time::{SystemTime, UNIX_EPOCH};
 
-use chrono::{DateTime, Utc};
-use log::warn;
 use serde::{Deserialize, Serialize};
+
+use super::store::{app_file, save_json};
 
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UsageStats {
-    pub launch_counts: HashMap<String, u32>,
-    pub last_launched: HashMap<String, DateTime<Utc>>,
+    #[serde(default)]
+    pub launch_counts: BTreeMap<String, u32>,
+    #[serde(default)]
+    pub last_launched: BTreeMap<String, i64>,
 }
 
 impl UsageStats {
     pub fn load() -> Self {
-        match Self::cache_path() {
-            Some(path) if path.exists() => {
-                match fs::read(&path) {
-                    Ok(data) => serde_json::from_slice(&data).unwrap_or_default(),
-                    Err(e) => {
-                        warn!("Failed to load usage stats: {}", e);
-                        Self::default()
-                    }
-                }
-            }
-            _ => Self::default(),
-        }
+        let Some(path) = app_file("usage.json") else {
+            return Self::default();
+        };
+        fs::read(&path)
+            .ok()
+            .and_then(|data| serde_json::from_slice(&data).ok())
+            .unwrap_or_default()
     }
 
     pub fn record_launch(&mut self, account_id: &str) {
-        *self.launch_counts.entry(account_id.to_string()).or_insert(0) += 1;
-        self.last_launched
-            .insert(account_id.to_string(), Utc::now());
-        if let Err(e) = self.save() {
-            warn!("Failed to save usage stats: {}", e);
-        }
+        *self
+            .launch_counts
+            .entry(account_id.to_string())
+            .or_insert(0) += 1;
+        let millis = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|duration| duration.as_millis() as i64)
+            .unwrap_or(0);
+        self.last_launched.insert(account_id.to_string(), millis);
+        // A stats write failure cannot undo a successful Chrome launch.
+        let _ = save_json("usage.json", self);
     }
+}
 
-    pub fn launch_count(&self, account_id: &str) -> u32 {
-        self.launch_counts.get(account_id).copied().unwrap_or(0)
-    }
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AccountCheck {
+    pub result: String,
+    pub date: i64,
+}
 
-    pub fn last_launch(&self, account_id: &str) -> Option<DateTime<Utc>> {
-        self.last_launched.get(account_id).copied()
-    }
+pub fn load_checks() -> BTreeMap<String, AccountCheck> {
+    let Some(path) = app_file("checks.json") else {
+        return BTreeMap::new();
+    };
+    fs::read(&path)
+        .ok()
+        .and_then(|data| serde_json::from_slice(&data).ok())
+        .unwrap_or_default()
+}
 
-    fn save(&self) -> Result<(), Box<dyn std::error::Error>> {
-        if let Some(path) = Self::cache_path() {
-            if let Some(parent) = path.parent() {
-                fs::create_dir_all(parent)?;
-            }
-            let data = serde_json::to_vec_pretty(self)?;
-            fs::write(path, data)?;
-        }
-        Ok(())
-    }
-
-    fn cache_path() -> Option<std::path::PathBuf> {
-        dirs::cache_dir().map(|d| d.join("accounthub").join("usage_stats.json"))
-    }
+pub fn valid_check_result(result: &str) -> bool {
+    matches!(result, "usable" | "signInRequired" | "verificationRequired")
 }
