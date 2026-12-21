@@ -64,7 +64,6 @@ export type Copy = {
   chooseFolder: string
   chooseFolderHelp: string
   windowsAccessibility: string
-  aboutTitle: string
   aboutBody: string
   version: (version: string) => string
   executableMissing: (name: string) => string
@@ -144,7 +143,6 @@ const zh: Copy = {
   chooseFolder: "选择 Chrome 文件夹",
   chooseFolderHelp: "自动读取失败时，选中 Chrome 文件夹，启动器会自动查找账号资料。",
   windowsAccessibility: "Windows 不需要单独的辅助功能权限，AccountHub 会直接打开对应的 Chrome 账号。",
-  aboutTitle: "关于 AccountHub",
   aboutBody: "在多个 Chrome 账号之间快速切换",
   version: (version) => `版本 ${version}`,
   executableMissing: (name) => `找不到 ${name}。请确认它已安装。`,
@@ -224,7 +222,6 @@ const en: Copy = {
   chooseFolder: "Choose Chrome Folder",
   chooseFolderHelp: "If automatic reading fails, choose the Chrome folder. The launcher will find the account data.",
   windowsAccessibility: "Windows does not ask for a separate accessibility permission. AccountHub opens the Chrome profile directly.",
-  aboutTitle: "About AccountHub",
   aboutBody: "Quickly switch between Chrome accounts",
   version: (version) => `Version ${version}`,
   executableMissing: (name) => `Could not find ${name}. Make sure it is installed.`,

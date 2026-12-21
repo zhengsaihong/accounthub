@@ -2,10 +2,10 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use tauri::image::Image;
-use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
+use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{
-    App, AppHandle, Emitter, Manager, PhysicalPosition, Rect, WebviewUrl, WebviewWindow,
+    App, AppHandle, Manager, PhysicalPosition, Rect, WebviewUrl, WebviewWindow,
     WebviewWindowBuilder, Window, WindowEvent,
 };
 
@@ -15,9 +15,54 @@ static COMPACT_HIDDEN_AT: Mutex<Option<Instant>> = Mutex::new(None);
 static COMPACT_SHOWN_AT: Mutex<Option<Instant>> = Mutex::new(None);
 
 pub fn install(app: &App) -> tauri::Result<()> {
+    create_app_menu(app)?;
     create_compact(app.handle())?;
+    create_about(app.handle())?;
     create_tray(app.handle())?;
     Ok(())
+}
+
+fn create_app_menu(app: &App) -> tauri::Result<()> {
+    let about = MenuItem::with_id(app, "about", "About AccountHub", true, None::<&str>)?;
+    let services = PredefinedMenuItem::services(app, None)?;
+    let hide = PredefinedMenuItem::hide(app, None)?;
+    let hide_others = PredefinedMenuItem::hide_others(app, None)?;
+    let show_all = PredefinedMenuItem::show_all(app, None)?;
+    let quit = PredefinedMenuItem::quit(app, None)?;
+    let separator_one = PredefinedMenuItem::separator(app)?;
+    let separator_two = PredefinedMenuItem::separator(app)?;
+    let separator_three = PredefinedMenuItem::separator(app)?;
+    let app_submenu = Submenu::with_items(
+        app,
+        "AccountHub",
+        true,
+        &[
+            &about,
+            &separator_one,
+            &services,
+            &separator_two,
+            &hide,
+            &hide_others,
+            &show_all,
+            &separator_three,
+            &quit,
+        ],
+    )?;
+    let file_submenu = Submenu::with_items(
+        app,
+        "File",
+        true,
+        &[&PredefinedMenuItem::close_window(app, None)?],
+    )?;
+    let menu = Menu::with_items(app, &[&app_submenu, &file_submenu])?;
+    app.set_menu(menu)?;
+    Ok(())
+}
+
+pub fn on_menu_event(app: &AppHandle, event: tauri::menu::MenuEvent) {
+    if event.id().as_ref() == "about" {
+        show_about(app);
+    }
 }
 
 pub fn on_window_event(window: &Window, event: &WindowEvent) {
@@ -37,6 +82,10 @@ pub fn on_window_event(window: &Window, event: &WindowEvent) {
             hide_compact(window.app_handle());
         }
         ("main", WindowEvent::CloseRequested { api, .. }) => {
+            api.prevent_close();
+            let _ = window.hide();
+        }
+        ("about", WindowEvent::CloseRequested { api, .. }) => {
             api.prevent_close();
             let _ = window.hide();
         }
@@ -80,6 +129,46 @@ fn create_compact(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
+fn create_about(app: &AppHandle) -> tauri::Result<()> {
+    let mut builder = WebviewWindowBuilder::new(app, "about", WebviewUrl::default())
+        .title("About AccountHub")
+        .inner_size(288.0, 266.0)
+        .min_inner_size(288.0, 266.0)
+        .max_inner_size(288.0, 266.0)
+        .resizable(false)
+        .decorations(true);
+    #[cfg(target_os = "macos")]
+    {
+        builder = builder
+            .title_bar_style(tauri::TitleBarStyle::Transparent)
+            .hidden_title(true);
+    }
+    builder
+        .visible(false)
+        .initialization_script("window.__ACCOUNTHUB_VIEW__='about';")
+        .build()?;
+    Ok(())
+}
+
+pub fn show_about(app: &AppHandle) {
+    let Some(window) = app.get_webview_window("about") else {
+        return;
+    };
+    if let (Ok(Some(monitor)), Ok(window_size)) = (window.current_monitor(), window.outer_size()) {
+        let monitor_size = monitor.size();
+        let monitor_position = monitor.position();
+        let x =
+            monitor_position.x + monitor_size.width.saturating_sub(window_size.width) as i32 / 2;
+        let y = monitor_position.y
+            + monitor_size.height.saturating_sub(window_size.height) as i32 / 2
+            - 36;
+        let _ = window.set_position(PhysicalPosition::new(x, y.max(monitor_position.y)));
+    }
+    let _ = window.show();
+    let _ = window.unminimize();
+    let _ = window.set_focus();
+}
+
 fn create_tray(app: &AppHandle) -> tauri::Result<()> {
     let chinese = prefers_chinese();
     let show = MenuItem::with_id(
@@ -93,17 +182,6 @@ fn create_tray(app: &AppHandle) -> tauri::Result<()> {
         true,
         None::<&str>,
     )?;
-    let about = MenuItem::with_id(
-        app,
-        "about",
-        if chinese {
-            "关于 AccountHub"
-        } else {
-            "About AccountHub"
-        },
-        true,
-        None::<&str>,
-    )?;
     let separator = PredefinedMenuItem::separator(app)?;
     let quit = MenuItem::with_id(
         app,
@@ -112,7 +190,7 @@ fn create_tray(app: &AppHandle) -> tauri::Result<()> {
         true,
         None::<&str>,
     )?;
-    let menu = Menu::with_items(app, &[&show, &about, &separator, &quit])?;
+    let menu = Menu::with_items(app, &[&show, &separator, &quit])?;
     let icon = tray_icon()?;
     let _tray = TrayIconBuilder::with_id("accounts")
         .menu(&menu)
@@ -121,12 +199,6 @@ fn create_tray(app: &AppHandle) -> tauri::Result<()> {
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
             "show" => show_main(app),
-            "about" => {
-                show_main(app);
-                if let Some(window) = app.get_webview_window("main") {
-                    let _ = window.emit("show-about", ());
-                }
-            }
             "quit" => app.exit(0),
             _ => {}
         })

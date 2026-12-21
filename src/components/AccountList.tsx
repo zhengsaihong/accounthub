@@ -1,12 +1,10 @@
 import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAccountStore } from "../hooks/useAccountStore";
 import { channelName, launchError, useCopy } from "../i18n";
 import { searchAccounts, singleLaunchTarget, sortAccounts } from "../search";
 import type { Account, SortPreference } from "../types";
-import { About } from "./About";
 import { AccountDetail } from "./AccountDetail";
 import { Avatar } from "./Avatar";
 import { PermissionCheck } from "./PermissionCheck";
@@ -27,7 +25,6 @@ export function AccountList() {
   const [detailId, setDetailId] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; id: string } | null>(null);
   const [permissionsRequested, setShowPermissions] = useState(false);
-  const [showAbout, setShowAbout] = useState(false);
   const [accessibilityPrompt, setAccessibilityPrompt] = useState(false);
   const [windowFocused, setWindowFocused] = useState(true);
   const store = useAccountStore();
@@ -35,13 +32,11 @@ export function AccountList() {
 
   useEffect(() => {
     void useAccountStore.getState().bootstrap();
-    const unlisten = listen("show-about", () => setShowAbout(true));
     const focus = getCurrentWindow().onFocusChanged(({ payload }) => {
       setWindowFocused(payload);
       if (payload) void useAccountStore.getState().scan();
     });
     return () => {
-      void unlisten.then((stop) => stop());
       void focus.then((stop) => stop());
     };
   }, []);
@@ -56,7 +51,7 @@ export function AccountList() {
   const permissionsOk = store.scanned && store.readyChannels.length > 0 && store.failedChannels.length === 0 && (!store.meta?.accessibilityRequired || store.meta.accessibilityGranted);
   const status = store.status ? launchError(copy, store.status) : "";
   const bootstrapFailed = !store.bootstrapped && !store.meta && Boolean(store.status);
-  const modalOpen = showPermissions || showAbout || accessibilityPrompt;
+  const modalOpen = showPermissions || accessibilityPrompt;
 
   useEffect(() => {
     if (!modalOpen && !detail) searchRef.current?.focus();
@@ -109,7 +104,6 @@ export function AccountList() {
             {!permissionsOk && (
               <button type="button" onClick={() => { setShowPermissions(true); void store.scan(); }}>{copy.permissions}</button>
             )}
-            <button className="icon-button" type="button" aria-label={copy.aboutTitle} onClick={() => setShowAbout(true)}>i</button>
           </div>
         )}
       </header>
@@ -209,7 +203,6 @@ export function AccountList() {
           if (store.meta?.setupComplete || await store.completeSetup()) setShowPermissions(false);
         }} />
       )}
-      {showAbout && <About copy={copy} version={store.meta?.version ?? ""} onClose={() => setShowAbout(false)} />}
       {accessibilityPrompt && (
         <div className="sheet-backdrop">
           <section className="prompt" role="alertdialog">

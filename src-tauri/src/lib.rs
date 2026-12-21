@@ -23,6 +23,7 @@ pub fn run() {
             shell::install(app)?;
             Ok(())
         })
+        .on_menu_event(shell::on_menu_event)
         .on_window_event(shell::on_window_event)
         .invoke_handler(tauri::generate_handler![
             ipc::commands::app_meta,

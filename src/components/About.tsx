@@ -1,17 +1,22 @@
-import type { Copy } from "../i18n";
+import { useCopy } from "../i18n";
 
-export function About({ copy, version, onClose }: { copy: Copy; version: string; onClose: () => void }) {
+export function About() {
+  const copy = useCopy();
+
   return (
-    <div className="sheet-backdrop" onClick={onClose}>
-      <section className="about" role="dialog" aria-labelledby="about-title" onClick={(event) => event.stopPropagation()}>
-        <img src="/logo.png" alt="" width={86} height={86} />
-        <h2 id="about-title">AccountHub</h2>
-        <p>{copy.version(version)}</p>
-        <p className="muted">{copy.aboutBody}</p>
-        <a href="https://github.com/zhengsaihong" target="_blank" rel="noreferrer">https://github.com/zhengsaihong</a>
-        <p className="fine">Copyright © 2026 zhengsaihong.{"\n"}All rights reserved.</p>
-        <button className="primary" type="button" onClick={onClose}>{copy.continue}</button>
-      </section>
-    </div>
+    <main className="about-window" data-tauri-drag-region>
+      <img src="/logo.png" alt="" width="64" height="64" />
+      <h1>AccountHub</h1>
+      <p className="about-version">{copy.version("2.0.0")}</p>
+      <p className="about-description">{copy.aboutBody}</p>
+      <a href="https://github.com/zhengsaihong" target="_blank" rel="noreferrer">
+        https://github.com/zhengsaihong
+      </a>
+      <p className="about-copyright">
+        Copyright © 2026 zhengsaihong.
+        <br />
+        All rights reserved.
+      </p>
+    </main>
   );
 }

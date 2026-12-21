@@ -37,6 +37,10 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
+    "macOS": {
+      "infoPlist": "Info.plist",
+      "signingIdentity": "Developer ID Application: Fuzhou Beisi Network Technology Co., Ltd. (LQ97GA8LY8)"
+    },
     "android": {
       "debugApplicationIdSuffix": ".debug"
     }
