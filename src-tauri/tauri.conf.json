@@ -12,22 +12,19 @@
   "app": {
     "windows": [
       {
+        "label": "main",
         "title": "AccountHub",
-        "width": 900,
-        "height": 700,
+        "width": 780,
+        "height": 620,
+        "minWidth": 420,
+        "minHeight": 400,
         "resizable": true,
         "fullscreen": false,
         "center": true
       }
     ],
     "security": {
-      "csp": null
-    },
-    "trayIcon": {
-      "iconPath": "icons/icon.png",
-      "iconAsTemplate": true,
-      "menuOnLeftClick": false,
-      "tooltip": "AccountHub"
+      "csp": "default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: asset: https://asset.localhost; font-src 'self'; connect-src 'self' ipc: http://ipc.localhost http://localhost:5173 ws://localhost:5173"
     }
   },
   "bundle": {
@@ -40,6 +37,10 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
+    "macOS": {
+      "infoPlist": "Info.plist",
+      "signingIdentity": "Developer ID Application: Fuzhou Beisi Network Technology Co., Ltd. (LQ97GA8LY8)"
+    },
     "android": {
       "debugApplicationIdSuffix": ".debug"
     }

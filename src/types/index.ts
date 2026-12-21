@@ -1,35 +1,47 @@
-// TypeScript type definitions mirroring Rust models
-
-export type ChromeChannel = 'stable' | 'beta' | 'dev' | 'canary';
+export type ChromeChannel = "stable" | "beta" | "dev" | "canary";
 
 export interface Account {
   id: string;
-  profileDirectory: string;
   channel: ChromeChannel;
+  profileDirectory: string;
   displayName: string;
-  email?: string;
-  avatarData?: string;
+  email: string | null;
   localName: string;
+  menuTitle: string;
+  windowProfileName: string;
+  avatarData: string | null;
   searchText: string;
 }
 
-export type SortPreference = 'Email' | 'Frequency' | 'Recent';
-
-export interface SortOption {
-  value: SortPreference;
-  label: string;
-}
-
-export interface ScanResult {
+export interface LibrarySnapshot {
   accounts: Account[];
   readyChannels: ChromeChannel[];
   failedChannels: ChromeChannel[];
   blockedChannels: ChromeChannel[];
+  openAccountIds: string[];
+  unavailableWindowChannels: ChromeChannel[];
+  accessibilityGranted: boolean;
+  setupComplete: boolean;
+  sortPreference: SortPreference;
+}
+
+export interface AppMeta {
+  platform: "macos" | "windows" | "other";
+  version: string;
+  setupComplete: boolean;
+  accessibilityRequired: boolean;
+  accessibilityGranted: boolean;
+  sortPreference: "email" | "frequency" | "recent";
 }
 
 export interface UsageStats {
   launchCounts: Record<string, number>;
-  lastLaunched: Record<string, string>; // ISO date string
+  lastLaunched: Record<string, number>;
 }
 
-export type AppStatus = 'idle' | 'scanning' | 'launching' | 'error';
+export interface AccountCheck {
+  result: "usable" | "signInRequired" | "verificationRequired";
+  date: number;
+}
+
+export type SortPreference = AppMeta["sortPreference"];
